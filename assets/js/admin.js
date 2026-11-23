@@ -383,15 +383,24 @@
       return;
     }
 
-    // Prioriza lo accionable: nuevos y aprobados primero, enviados/rechazados al final.
+    // Prioriza lo accionable: nuevos y aprobados primero, enviados/rechazados al
+    // final; dentro de cada grupo, el de mejor puntaje de encaje primero (no
+    // solo el más reciente) — ver freelancer_client.compute_fit_score().
     const order = { new: 0, approved: 1, submitted: 2, rejected: 3 };
-    const sorted = leads.slice().sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+    const sorted = leads.slice().sort((a, b) => {
+      const statusDiff = (order[a.status] ?? 9) - (order[b.status] ?? 9);
+      if (statusDiff !== 0) return statusDiff;
+      return (b.fit_score ?? -1) - (a.fit_score ?? -1);
+    });
 
     list.innerHTML = sorted
       .map((lead) => {
         const readonly = lead.status === "submitted" || lead.status === "rejected";
         const descriptionPreview = (lead.description || "").slice(0, 280);
         const hasMore = (lead.description || "").length > 280;
+
+        const fitScore = lead.fit_score;
+        const fitColor = fitScore == null ? "text-slate-400 border-slate-200" : fitScore >= 65 ? "text-green-700 border-green-200 bg-green-50" : fitScore >= 45 ? "text-amber-700 border-amber-200 bg-amber-50" : "text-slate-500 border-slate-200";
 
         return `
         <article class="rounded-xl border border-slate-200 bg-white p-5" data-lead-id="${lead.id}">
@@ -405,8 +414,18 @@
                 ${lead.bid_count != null ? lead.bid_count + " ofertas" : "—"}
               </p>
             </div>
-            <span class="status-pill status-${lead.status}">${FREELANCER_STATUS_LABELS[lead.status] || lead.status}</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold ${fitColor}" title="Puntaje de encaje (0-100): presupuesto, competencia y detalle de la descripción">
+                Encaje ${fitScore ?? "—"}
+              </span>
+              <span class="status-pill status-${lead.status}">${FREELANCER_STATUS_LABELS[lead.status] || lead.status}</span>
+            </div>
           </div>
+          ${
+            lead.content_warning
+              ? `<p class="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mb-3">⚠️ Posible contenido sospechoso en el listado original — revisa antes de aprobar: ${escapeHtml(lead.content_warning)}</p>`
+              : ""
+          }
           <p class="text-xs text-slate-500 mb-4">${escapeHtml(descriptionPreview)}${hasMore ? "…" : ""}</p>
           <form class="freelancer-draft-form space-y-3">
             <div class="grid grid-cols-2 gap-3">

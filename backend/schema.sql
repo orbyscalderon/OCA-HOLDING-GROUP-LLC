@@ -402,6 +402,14 @@ create table if not exists freelancer_leads (
   bid_count               integer,
   skills                  text[],
   description             text,
+  -- Puntaje de encaje (0-100), heurística determinística calculada al
+  -- buscar (presupuesto, competencia de ofertas, detalle de la descripción)
+  -- para ordenar por oportunidad real en vez de solo por fecha.
+  fit_score               integer check (fit_score is null or (fit_score >= 0 and fit_score <= 100)),
+  -- Alerta de contenido sospechoso (posible inyección de prompt en el
+  -- listado del proyecto) — null si no se detectó nada. Ver
+  -- freelancer_client.detect_suspicious_content().
+  content_warning         text,
   time_submitted          timestamptz,
   status                  text not null default 'new' check (
                             status in ('new','approved','submitted','rejected')
