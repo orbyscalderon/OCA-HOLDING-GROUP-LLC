@@ -11,16 +11,39 @@
  */
 
 function fieldTypeName(field) {
-  // pdf-lib expone el tipo vía el nombre de la clase (PDFTextField,
-  // PDFCheckBox, PDFDropdown, PDFRadioGroup, PDFOptionList, PDFButton...).
-  return field.constructor?.name?.replace(/^PDF/, "") || "Desconocido";
+  // No usar field.constructor.name: el bundle de pdf-lib viene minificado y
+  // los nombres de clase quedan como letras sueltas ("r", "n"...). En vez de
+  // eso comparamos contra las clases reales que expone window.PDFLib.
+  const L = window.PDFLib || {};
+  const checks = [
+    ["TextField", L.PDFTextField],
+    ["CheckBox", L.PDFCheckBox],
+    ["Dropdown", L.PDFDropdown],
+    ["RadioGroup", L.PDFRadioGroup],
+    ["OptionList", L.PDFOptionList],
+    ["Button", L.PDFButton],
+    ["Signature", L.PDFSignature],
+  ];
+  for (const [label, klass] of checks) {
+    if (klass && field instanceof klass) return label;
+  }
+  return field.constructor?.name || "Desconocido";
 }
 
-function getTooltip(field) {
+function getTooltip(field, pdfDoc) {
   try {
     const PDFName = window.PDFLib.PDFName;
-    const tu = field.acroField?.dict?.get(PDFName.of("TU"));
-    return tu ? tu.decodeText?.() ?? String(tu) : "";
+    // Muchos PDF del IRS vienen de Adobe LiveCycle/XFA — el TU a veces solo
+    // está puesto en un campo padre (Parent), no en el widget hoja. Subimos
+    // la cadena de padres hasta encontrarlo o quedarnos sin más.
+    let dict = field.acroField?.dict;
+    for (let i = 0; i < 10 && dict; i++) {
+      const tu = dict.get(PDFName.of("TU"));
+      if (tu) return tu.decodeText?.() ?? String(tu);
+      const parentRef = dict.get(PDFName.of("Parent"));
+      dict = parentRef ? pdfDoc.context.lookup(parentRef) : null;
+    }
+    return "";
   } catch (e) {
     return "";
   }
@@ -39,7 +62,11 @@ function getPositionInfo(field, pdfDoc) {
       const annots = pages[i].node.Annots?.();
       if (!annots) continue;
       for (let j = 0; j < annots.size(); j++) {
-        if (annots.get(j) === widget.dict) {
+        // annots.get(j) es la PDFRef sin resolver — hay que des-referenciarla
+        // con el context antes de comparar, si no, nunca va a calzar con
+        // widget.dict (esto hacía que "page" saliera siempre "?").
+        const resolved = pdfDoc.context.lookup(annots.get(j));
+        if (resolved === widget.dict) {
           pageIndex = i;
           break;
         }
@@ -72,7 +99,7 @@ export async function discoverFields(pdfBytes) {
       type: fieldTypeName(field),
       page: position?.page ?? "?",
       rect: position?.rect ?? null,
-      tooltip: getTooltip(field),
+      tooltip: getTooltip(field, pdfDoc),
     };
   });
 
