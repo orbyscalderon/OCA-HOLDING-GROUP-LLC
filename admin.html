@@ -545,14 +545,18 @@
           <!-- ---- 6. PDFs del IRS ---- -->
           <div class="rounded-2xl border border-slate-200 bg-white p-6">
             <h2 class="font-serif text-lg font-semibold text-navy mb-1">6. Rellenar los PDF oficiales del IRS</h2>
-            <p class="text-xs text-slate-500 mb-4">irs.gov bloquea la descarga automática — descarga tú mismo <code>f1065.pdf</code> y <code>f1065sk1.pdf</code> (busca "IRS Form 1065" / "Schedule K-1 1065" en irs.gov/forms-instructions) y súbelos aquí. Nada se sube a ningún servidor — pdf-lib los procesa en tu navegador.</p>
+            <p class="text-xs text-slate-500 mb-4">Descárgalos automáticamente de irs.gov con el botón de abajo, o si prefieres hazlo tú mismo (busca "IRS Form 1065" / "Schedule K-1 1065" en irs.gov/forms-instructions) y súbelos. Nada de tus datos se sube a ningún servidor — pdf-lib los procesa en tu navegador; el backend solo reenvía el PDF en blanco porque irs.gov no permite descargarlo directo desde aquí por CORS.</p>
+            <div class="flex flex-wrap items-center gap-3 mb-4">
+              <button type="button" id="f1065-auto-download-button" class="rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy-light transition-colors">Descargar automáticamente desde irs.gov</button>
+              <p id="f1065-auto-download-status" class="hidden text-xs text-slate-600"></p>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
               <div>
-                <label class="block text-xs font-medium text-navy mb-1">f1065.pdf (oficial IRS)</label>
+                <label class="block text-xs font-medium text-navy mb-1">f1065.pdf (oficial IRS) — opcional si ya lo descargaste arriba</label>
                 <input type="file" id="f1065-upload-1065" accept="application/pdf" class="w-full text-xs">
               </div>
               <div>
-                <label class="block text-xs font-medium text-navy mb-1">f1065sk1.pdf (oficial IRS)</label>
+                <label class="block text-xs font-medium text-navy mb-1">f1065sk1.pdf (oficial IRS) — opcional si ya lo descargaste arriba</label>
                 <input type="file" id="f1065-upload-k1" accept="application/pdf" class="w-full text-xs">
               </div>
             </div>

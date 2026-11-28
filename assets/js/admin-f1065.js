@@ -1,11 +1,14 @@
 /**
  * OCA Holding Group LLC — Generador de Form 1065 + Schedule K-1 (panel admin)
  * ---------------------------------------------------------------------------
- * Todo ocurre en el navegador: nada de esto llama a Supabase ni a ningún
- * backend. La pestaña vive detrás del mismo gate de staff que el resto de
- * admin.html (oculta hasta que admin.js confirma sesión + is_staff), pero
- * este módulo en sí no necesita autenticarse con nada — es un formulario +
- * una calculadora + un rellenador de PDF, puramente local.
+ * El cálculo y el relleno del PDF ocurren 100% en el navegador — nunca se
+ * manda ningún dato del contribuyente a Supabase ni al backend. La única
+ * llamada al backend que existe en este módulo es la descarga automática de
+ * los PDF EN BLANCO del IRS (ver handleAutoDownloadClick / backend
+ * /api/admin/irs-forms/{form_name}), que es un simple proxy porque irs.gov
+ * no manda cabeceras CORS — ese PDF no lleva ningún dato nuestro, es el mismo
+ * archivo que descarga cualquier persona desde irs.gov. La pestaña vive
+ * detrás del mismo gate de staff que el resto de admin.html.
  *
  * Ver SPEC-generador-1065.md (en el repo, sección por sección) para el
  * detalle completo de reglas/validaciones que este archivo implementa.
@@ -14,6 +17,15 @@ import * as calc from "./f1065-calc.js";
 import { discoverFields, downloadDiscoveredFieldsAsJson } from "./f1065-discover.js";
 import { fillPdf, downloadPdf, FieldMapMismatchError } from "./f1065-fill.js";
 import { openSummaryInNewTab } from "./f1065-summary.js";
+
+async function getAuthHeaders() {
+  if (!window.supabase || !window.OCA_SUPABASE_URL) return {};
+  if (!window.__ocaSupabaseClient) {
+    window.__ocaSupabaseClient = window.supabase.createClient(window.OCA_SUPABASE_URL, window.OCA_SUPABASE_ANON_KEY);
+  }
+  const { data } = await window.__ocaSupabaseClient.auth.getSession();
+  return data && data.session ? { Authorization: "Bearer " + data.session.access_token } : {};
+}
 
 const DEFAULT_PARTNERS = [
   { id: "p1", fullName: "Orbys Calderon", profitPct: 80, lossPct: 80, capitalPct: 80 },
@@ -27,6 +39,8 @@ let otherIncomeRowCount = 0;
 let otherExpenseRowCount = 0;
 let lastCalcState = null;
 let lastCalcResult = null;
+let autoDownloaded1065 = null;
+let autoDownloadedK1 = null;
 
 function el(id) {
   return document.getElementById(id);
@@ -372,13 +386,53 @@ async function readFileAsArrayBuffer(fileInput) {
   return await file.arrayBuffer();
 }
 
+/** Prefiere el PDF subido a mano; si no hay ninguno, usa el descargado automáticamente de irs.gov. */
+async function getPdfBytes(fileInput, autoBytes) {
+  return (await readFileAsArrayBuffer(fileInput)) ?? autoBytes;
+}
+
+async function handleAutoDownloadClick() {
+  const status = el("f1065-auto-download-status");
+  const button = el("f1065-auto-download-button");
+  button.disabled = true;
+  status.classList.remove("hidden", "text-red-600");
+  status.textContent = "Descargando f1065.pdf y f1065sk1.pdf desde irs.gov…";
+
+  try {
+    const apiBase = window.OCA_API_BASE_URL || "";
+    const headers = await getAuthHeaders();
+    if (!headers.Authorization) throw new Error("Sesión no encontrada — vuelve a iniciar sesión.");
+
+    const [resp1065, respK1] = await Promise.all([
+      fetch(`${apiBase}/api/admin/irs-forms/f1065`, { headers }),
+      fetch(`${apiBase}/api/admin/irs-forms/f1065sk1`, { headers }),
+    ]);
+    if (!resp1065.ok) throw new Error(`No se pudo descargar f1065.pdf (código ${resp1065.status}).`);
+    if (!respK1.ok) throw new Error(`No se pudo descargar f1065sk1.pdf (código ${respK1.status}).`);
+
+    autoDownloaded1065 = await resp1065.arrayBuffer();
+    autoDownloadedK1 = await respK1.arrayBuffer();
+
+    status.textContent =
+      `Listo — f1065.pdf (${(autoDownloaded1065.byteLength / 1024).toFixed(0)} KB) y ` +
+      `f1065sk1.pdf (${(autoDownloadedK1.byteLength / 1024).toFixed(0)} KB) descargados. ` +
+      `Ya puedes usar "Descubrir campos" o "Rellenar y descargar PDFs" sin subir nada a mano.`;
+  } catch (err) {
+    status.classList.add("text-red-600");
+    status.textContent =
+      "Error: " + err.message + " — puedes descargar los PDF tú mismo de irs.gov/forms-instructions y subirlos abajo.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function handleDiscoverClick() {
   const output = el("f1065-discover-output");
   output.innerHTML = '<p class="text-xs text-slate-500">Leyendo PDF(s)…</p>';
 
   try {
-    const bytes1065 = await readFileAsArrayBuffer(el("f1065-upload-1065"));
-    const bytesK1 = await readFileAsArrayBuffer(el("f1065-upload-k1"));
+    const bytes1065 = await getPdfBytes(el("f1065-upload-1065"), autoDownloaded1065);
+    const bytesK1 = await getPdfBytes(el("f1065-upload-k1"), autoDownloadedK1);
 
     if (!bytes1065 && !bytesK1) {
       output.innerHTML = '<p class="text-xs text-red-600">Sube al menos uno de los dos PDF primero.</p>';
@@ -510,10 +564,10 @@ async function handleFillClick() {
     const fieldMapResp = await fetch("assets/js/f1065-fieldmap-2025.json");
     const fieldMap = await fieldMapResp.json();
 
-    const bytes1065 = await readFileAsArrayBuffer(el("f1065-upload-1065"));
-    const bytesK1 = await readFileAsArrayBuffer(el("f1065-upload-k1"));
+    const bytes1065 = await getPdfBytes(el("f1065-upload-1065"), autoDownloaded1065);
+    const bytesK1 = await getPdfBytes(el("f1065-upload-k1"), autoDownloadedK1);
     if (!bytes1065 || !bytesK1) {
-      errorBox.textContent = "Sube f1065.pdf y f1065sk1.pdf primero.";
+      errorBox.textContent = 'Sube f1065.pdf y f1065sk1.pdf, o dale a "Descargar automáticamente" primero.';
       errorBox.classList.remove("hidden");
       return;
     }
@@ -551,4 +605,5 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   el("f1065-discover-button").addEventListener("click", handleDiscoverClick);
   el("f1065-fill-button").addEventListener("click", handleFillClick);
+  el("f1065-auto-download-button").addEventListener("click", handleAutoDownloadClick);
 });

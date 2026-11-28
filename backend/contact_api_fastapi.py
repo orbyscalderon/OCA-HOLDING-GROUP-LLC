@@ -28,10 +28,11 @@ import os
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
+import requests
 import resend
 import stripe
 from dotenv import load_dotenv
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -75,7 +76,7 @@ ALLOWED_ORIGINS = [
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
-    allow_methods=["POST"],
+    allow_methods=["GET", "POST"],
     # "Authorization" es necesario para todo endpoint que verifica el JWT de
     # Supabase (get_authenticated_user_id) — sin esto el navegador bloquea la
     # petición en el preflight OPTIONS antes de que llegue al servidor.
@@ -737,6 +738,41 @@ async def submit_freelancer_bid(
     ).eq("id", lead_id).execute()
 
     return {"ok": True, "bid_id": bid.get("id")}
+
+
+IRS_FORM_URLS = {
+    "f1065": "https://www.irs.gov/pub/irs-pdf/f1065.pdf",
+    "f1065sk1": "https://www.irs.gov/pub/irs-pdf/f1065sk1.pdf",
+}
+
+
+@app.get("/api/admin/irs-forms/{form_name}")
+@limiter.limit("10/hour")
+async def download_irs_form(form_name: str, request: Request, authorization: Optional[str] = Header(default=None)):
+    """
+    Proxy de descarga para los PDF oficiales del IRS que usa la pestaña
+    "Form 1065 / K-1" del panel admin. irs.gov no manda
+    Access-Control-Allow-Origin, así que un fetch() directo desde admin.html
+    lo bloquea el navegador por CORS; este endpoint solo reenvía el bytes del
+    formulario EN BLANCO (nunca lleva datos del contribuyente) para que el
+    panel lo descargue solo. El cálculo y el relleno del PDF con los datos
+    reales siguen pasando 100% en el navegador, nunca aquí.
+    """
+    user_id = get_authenticated_user_id(authorization)
+    assert_staff(user_id)
+
+    url = IRS_FORM_URLS.get(form_name)
+    if not url:
+        raise HTTPException(status_code=404, detail="unknown_form")
+
+    try:
+        resp = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
+        resp.raise_for_status()
+    except requests.RequestException as exc:
+        logger.error("IRS form download failed (%s): %s", form_name, exc)
+        raise HTTPException(status_code=502, detail="irs_download_failed") from exc
+
+    return Response(content=resp.content, media_type="application/pdf")
 
 
 @app.post("/api/stripe-webhook")
