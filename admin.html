@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="assets/css/tailwind.css">
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
 
 <style>
   /* ---------- Navegación ---------- */
@@ -112,6 +113,10 @@
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25M21 7.5v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>
           <span>Freelancer</span>
         </button>
+        <button type="button" data-admin-tab="f1065" class="admin-nav-link">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Form 1065 / K-1</span>
+        </button>
       </nav>
       <div class="p-4 border-t border-white/10 shrink-0">
         <button type="button" id="sign-out-button" class="w-full flex items-center justify-center gap-2 rounded-lg border border-white/15 px-4 py-2.5 text-sm font-medium text-white/80 hover:bg-white/5 hover:text-white transition-colors">
@@ -141,6 +146,7 @@
           <button type="button" data-admin-tab="invoices" class="admin-tab-mobile">Facturas</button>
           <button type="button" data-admin-tab="retainers" class="admin-tab-mobile">Retainers</button>
           <button type="button" data-admin-tab="freelancer" class="admin-tab-mobile">Freelancer</button>
+          <button type="button" data-admin-tab="f1065" class="admin-tab-mobile">Form 1065</button>
         </div>
       </header>
 
@@ -361,6 +367,204 @@
           <div id="freelancer-leads-list" class="space-y-4"></div>
         </section>
 
+        <!-- ============ FORM 1065 + SCHEDULE K-1 ============ -->
+        <section data-admin-panel="f1065" class="hidden">
+          <div class="rounded-2xl border border-amber-200 bg-amber-50 p-5 mb-8">
+            <p class="text-sm text-amber-900 leading-relaxed">
+              <strong>Todo se calcula y se rellena en tu navegador</strong> — ningún dato de este formulario se envía a nuestro servidor ni se guarda en la base de datos. Solo tú ves esto. Antes de enviar al IRS, revisa el resultado con un contador — esta herramienta ayuda a preparar los formularios, pero quien firma es responsable de lo presentado.
+            </p>
+          </div>
+
+          <!-- ---- 1. Datos de la LLC ---- -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-6 mb-6">
+            <h2 class="font-serif text-lg font-semibold text-navy mb-4">1. Datos de la sociedad (LLC)</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Nombre legal</label>
+                <input type="text" id="f1065-llc-name" value="OCA HOLDING GROUP LLC" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">EIN (XX-XXXXXXX)</label>
+                <input type="text" id="f1065-llc-ein" placeholder="12-3456789" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-medium text-navy mb-1">Dirección (calle, ciudad, país, código postal)</label>
+                <input type="text" id="f1065-llc-address" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Fecha de inicio del negocio (Item E)</label>
+                <input type="date" id="f1065-llc-start-date" value="2026-09-07" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Año fiscal</label>
+                <input type="text" id="f1065-llc-fiscal-year" value="2026 (calendario: 01/01/2026–12/31/2026)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Actividad principal (Item A)</label>
+                <input type="text" id="f1065-llc-activity" placeholder="Digital media / software" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Producto o servicio principal (Item B)</label>
+                <input type="text" id="f1065-llc-product" placeholder="Subscriptions / digital services" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Código NAICS (Item C)</label>
+                <input type="text" id="f1065-llc-naics" placeholder="519290" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Total de activos al final del año (Item F, USD)</label>
+                <input type="number" id="f1065-llc-total-assets" step="0.01" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div class="flex items-center gap-2 pt-6">
+                <input type="checkbox" id="f1065-llc-initial-return" checked class="rounded border-slate-300">
+                <label for="f1065-llc-initial-return" class="text-sm text-slate-700">Initial return (primer año)</label>
+              </div>
+              <div class="flex items-center gap-2 pt-6">
+                <input type="checkbox" id="f1065-llc-final-return" class="rounded border-slate-300">
+                <label for="f1065-llc-final-return" class="text-sm text-slate-700">Final return (la sociedad termina este año)</label>
+              </div>
+              <div class="flex items-center gap-2 pt-6">
+                <input type="checkbox" id="f1065-k1-on-time" checked class="rounded border-slate-300">
+                <label for="f1065-k1-on-time" class="text-sm text-slate-700">Los 3 K-1 se entregarán a tiempo a los socios</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- ---- 2. Socios ---- -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-6 mb-6">
+            <h2 class="font-serif text-lg font-semibold text-navy mb-1">2. Socios (3)</h2>
+            <p class="text-xs text-slate-500 mb-4">% de ganancias, pérdidas y capital deben sumar 100 cada columna.</p>
+            <div id="f1065-partners-list" class="space-y-4"></div>
+            <p id="f1065-partners-pct-warning" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mt-3"></p>
+          </div>
+
+          <!-- ---- 3. Ingresos ---- -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-6 mb-6">
+            <h2 class="font-serif text-lg font-semibold text-navy mb-1">3. Ingresos por fuente</h2>
+            <p class="text-xs text-slate-500 mb-4">Ventas brutas = ingreso. La comisión del procesador se convierte automáticamente en gasto (Línea 21) — no la captures también en la sección de gastos.</p>
+            <div id="f1065-income-list" class="space-y-3"></div>
+            <button type="button" id="f1065-income-add" class="mt-3 text-xs font-semibold text-navy hover:text-gold transition-colors">+ Agregar otra fuente</button>
+          </div>
+
+          <!-- ---- 4. Gastos ---- -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-6 mb-6">
+            <h2 class="font-serif text-lg font-semibold text-navy mb-4">4. Gastos por categoría (USD)</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Publicidad (Google Ads, etc.)</label>
+                <input type="number" id="f1065-exp-advertising" step="0.01" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Software / hosting / dominios</label>
+                <input type="number" id="f1065-exp-software" step="0.01" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Servicios profesionales (contador, doola, etc.)</label>
+                <input type="number" id="f1065-exp-professional" step="0.01" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Cargos bancarios</label>
+                <input type="number" id="f1065-exp-bank" step="0.01" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Impuestos y licencias (Línea 14 — annual report WY, registered agent)</label>
+                <input type="number" id="f1065-exp-taxes" step="0.01" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Alquiler (Línea 13)</label>
+                <input type="number" id="f1065-exp-rent" step="0.01" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Salarios a no-socios (Línea 9)</label>
+                <input type="number" id="f1065-exp-salaries" step="0.01" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Pagos garantizados a socios (Línea 10, normalmente 0)</label>
+                <input type="number" id="f1065-exp-guaranteed" step="0.01" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+            </div>
+            <p class="text-xs font-medium text-navy mb-2">Otros gastos (Línea 21 — libre)</p>
+            <div id="f1065-expense-other-list" class="space-y-2"></div>
+            <button type="button" id="f1065-expense-other-add" class="mt-2 text-xs font-semibold text-navy hover:text-gold transition-colors">+ Agregar otro gasto</button>
+          </div>
+
+          <!-- ---- 5. Balance simplificado ---- -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-6 mb-6">
+            <h2 class="font-serif text-lg font-semibold text-navy mb-4">5. Balance (simplificado)</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Efectivo al inicio del año</label>
+                <input type="number" id="f1065-cash-begin" step="0.01" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Efectivo al final del año</label>
+                <input type="number" id="f1065-cash-end" step="0.01" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">Deudas al final del año</label>
+                <input type="number" id="f1065-debts-end" step="0.01" min="0" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-gold">
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-3 mb-6">
+            <button type="button" id="f1065-calculate-button" class="rounded-full bg-navy px-6 py-3 text-sm font-semibold text-white hover:bg-navy-light transition-colors">Calcular</button>
+            <button type="button" id="f1065-summary-button" disabled class="rounded-full border border-slate-300 px-6 py-3 text-sm font-semibold text-navy disabled:opacity-40 disabled:cursor-not-allowed hover:border-navy transition-colors">Ver hoja resumen imprimible</button>
+          </div>
+
+          <p id="f1065-validation-errors" class="hidden rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 mb-6"></p>
+
+          <!-- ---- Resultados ---- -->
+          <div id="f1065-results" class="hidden rounded-2xl border border-slate-200 bg-white p-6 mb-6">
+            <h2 class="font-serif text-lg font-semibold text-navy mb-4">Resultado del cálculo</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+              <div class="stat-card">
+                <div class="stat-value" id="f1065-result-income">—</div>
+                <div class="stat-label">Ingreso total (Línea 8)</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-value" id="f1065-result-deductions">—</div>
+                <div class="stat-label">Deducciones totales (Línea 22)</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-value" id="f1065-result-ordinary">—</div>
+                <div class="stat-label">Ordinary business income (Schedule K L.1)</div>
+              </div>
+            </div>
+            <div id="f1065-schedule-b-banner" class="rounded-lg border p-4 text-sm mb-6"></div>
+            <h3 class="font-serif text-base font-semibold text-navy mb-2">Detalle — Línea 21 (Other deductions)</h3>
+            <div class="overflow-x-auto rounded-xl border border-slate-200 mb-6">
+              <table class="admin-table"><thead><tr><th>Concepto</th><th>Monto</th></tr></thead><tbody id="f1065-other-deductions-table"></tbody></table>
+            </div>
+            <h3 class="font-serif text-base font-semibold text-navy mb-2">Por socio — Schedule K-1</h3>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="admin-table"><thead><tr><th>Socio</th><th>% ganancia</th><th>Box 1</th><th>Distribuciones (Box 19)</th><th>Capital final</th></tr></thead><tbody id="f1065-partners-table"></tbody></table>
+            </div>
+          </div>
+
+          <!-- ---- 6. PDFs del IRS ---- -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 class="font-serif text-lg font-semibold text-navy mb-1">6. Rellenar los PDF oficiales del IRS</h2>
+            <p class="text-xs text-slate-500 mb-4">irs.gov bloquea la descarga automática — descarga tú mismo <code>f1065.pdf</code> y <code>f1065sk1.pdf</code> (busca "IRS Form 1065" / "Schedule K-1 1065" en irs.gov/forms-instructions) y súbelos aquí. Nada se sube a ningún servidor — pdf-lib los procesa en tu navegador.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">f1065.pdf (oficial IRS)</label>
+                <input type="file" id="f1065-upload-1065" accept="application/pdf" class="w-full text-xs">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-navy mb-1">f1065sk1.pdf (oficial IRS)</label>
+                <input type="file" id="f1065-upload-k1" accept="application/pdf" class="w-full text-xs">
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-3 mb-4">
+              <button type="button" id="f1065-discover-button" class="rounded-full border border-slate-300 px-5 py-2.5 text-sm font-semibold text-navy hover:border-navy transition-colors">Modo desarrollador: descubrir campos del PDF</button>
+              <button type="button" id="f1065-fill-button" disabled class="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-navy disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gold-light transition-colors">Rellenar y descargar PDFs</button>
+            </div>
+            <p id="f1065-fill-errors" class="hidden rounded-lg border border-red-200 bg-red-50 p-4 text-xs text-red-700 mb-4 whitespace-pre-wrap"></p>
+            <div id="f1065-discover-output"></div>
+          </div>
+        </section>
+
       </main>
     </div>
   </div>
@@ -376,5 +580,6 @@
 
   <script src="assets/js/supabase-config.js"></script>
   <script src="assets/js/admin.js"></script>
+  <script type="module" src="assets/js/admin-f1065.js"></script>
 </body>
 </html>

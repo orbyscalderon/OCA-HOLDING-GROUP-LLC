@@ -81,7 +81,8 @@
     projects: "Proyectos",
     invoices: "Facturas",
     retainers: "Retainers",
-    freelancer: "Freelancer"
+    freelancer: "Freelancer",
+    f1065: "Form 1065 / K-1"
   };
 
   function initTabs() {
