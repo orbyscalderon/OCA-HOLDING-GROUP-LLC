@@ -498,16 +498,20 @@
         window.OCA_TRANSLATIONS[lang].contact.submitting;
 
       try {
-        // INTEGRACIÓN BACKEND:
-        // Reemplazar este bloque por una llamada real a la API, por ejemplo:
-        // const response = await fetch("/api/contact", {
-        //   method: "POST",
-        //   headers: { "Content-Type": "application/json" },
-        //   body: JSON.stringify(payload)
-        // });
-        // if (!response.ok) throw new Error("Request failed");
-        // Ver /backend/contact-api-node.js o /backend/contact_api_fastapi.py
-        await new Promise((resolve) => setTimeout(resolve, 900));
+        const apiBase = window.OCA_API_BASE_URL || "https://oca-holding-group-llc-production.up.railway.app";
+        const response = await fetch(`${apiBase}/api/contact`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!response.ok) throw new Error("Request failed with status " + response.status);
+
+        // Conversión de Google Ads: "Solicitud de presupuesto" — solo se
+        // dispara aquí, tras confirmar que el backend aceptó la solicitud
+        // (nunca en el click del botón, para no contar envíos fallidos).
+        if (typeof window.gtag === "function") {
+          window.gtag("event", "conversion", { send_to: "AW-18503915396/7U4cCKefvsIdEISvrfdE" });
+        }
 
         form.reset();
         form.classList.add("hidden");

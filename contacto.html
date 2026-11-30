@@ -1,12 +1,19 @@
 <!-- ==========================================================================
      OCA HOLDING GROUP LLC — CONTACTO
-     El formulario se valida en /assets/js/main.js (initContactForm) y está
-     listo para conectarse a un endpoint real (fetch a /api/contact).
+     El formulario se valida en /assets/js/main.js (initContactForm) y envía
+     el payload a /api/contact (backend real en Railway).
      Ver /backend/contact-api-node.js y /backend/contact_api_fastapi.py.
      ========================================================================== -->
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=AW-18503915396"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag("js", new Date());
+  </script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Contacto | OCA Holding Group LLC</title>
