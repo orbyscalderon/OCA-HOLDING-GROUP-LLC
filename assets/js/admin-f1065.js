@@ -17,6 +17,16 @@ import * as calc from "./f1065-calc.js";
 import { discoverFields, downloadDiscoveredFieldsAsJson } from "./f1065-discover.js";
 import { fillPdf, downloadPdf, FieldMapMismatchError } from "./f1065-fill.js";
 import { openSummaryInNewTab } from "./f1065-summary.js";
+import { processFiles as processImportFiles, EXPENSE_CATEGORY_LABELS } from "./f1065-import.js";
+
+const FIXED_EXPENSE_INPUT_IDS = {
+  advertising: "f1065-exp-advertising",
+  software: "f1065-exp-software",
+  professionalServices: "f1065-exp-professional",
+  bankCharges: "f1065-exp-bank",
+  taxesLicenses: "f1065-exp-taxes",
+  rent: "f1065-exp-rent",
+};
 
 async function getAuthHeaders() {
   if (!window.supabase || !window.OCA_SUPABASE_URL) return {};
@@ -41,6 +51,7 @@ let lastCalcState = null;
 let lastCalcResult = null;
 let autoDownloaded1065 = null;
 let autoDownloadedK1 = null;
+let lastImportResults = [];
 
 function el(id) {
   return document.getElementById(id);
@@ -194,6 +205,196 @@ function wireRemoveButtons() {
   document.querySelectorAll("[data-remove-expense-row]").forEach((btn) => {
     btn.onclick = () => btn.closest("[data-expense-row]").remove();
   });
+}
+
+// ---------------------------------------------------------------------------
+// Importar documentos: clasificar CSV/PDF y aplicar (sumar) a las secciones
+// 3 (Ingresos) y 4 (Gastos) — ver f1065-import.js para el detalle de cómo
+// se clasifica. Aquí solo se dibuja la revisión y se aplica lo confirmado.
+// ---------------------------------------------------------------------------
+
+function existingIncomeSourceLabels() {
+  return Array.from(document.querySelectorAll('[data-income-row] [data-field="label"]'))
+    .map((i) => i.value.trim())
+    .filter(Boolean);
+}
+
+function applyIncomeToForm({ label, grossSales, commission, refunds }) {
+  const rows = Array.from(document.querySelectorAll("[data-income-row]"));
+  let target = rows.find((row) => {
+    const labelInput = row.querySelector('[data-field="label"]');
+    return labelInput && labelInput.value.trim().toLowerCase() === label.trim().toLowerCase();
+  });
+  if (!target) {
+    el("f1065-income-list").insertAdjacentHTML("beforeend", renderIncomeRow({ label, removable: true }));
+    wireRemoveButtons();
+    const allRows = document.querySelectorAll("[data-income-row]");
+    target = allRows[allRows.length - 1];
+  }
+  const addTo = (field, amount) => {
+    const input = target.querySelector(`[data-field="${field}"]`);
+    input.value = round2((parseFloat(input.value) || 0) + (amount || 0));
+  };
+  addTo("grossSales", grossSales);
+  addTo("commission", commission);
+  addTo("refunds", refunds);
+}
+
+function applyExpenseToForm({ category, vendor, amount }) {
+  if (category && FIXED_EXPENSE_INPUT_IDS[category]) {
+    const input = el(FIXED_EXPENSE_INPUT_IDS[category]);
+    input.value = round2((parseFloat(input.value) || 0) + (amount || 0));
+    return;
+  }
+  el("f1065-expense-other-list").insertAdjacentHTML("beforeend", renderOtherExpenseRow());
+  wireRemoveButtons();
+  const rows = document.querySelectorAll("[data-expense-row]");
+  const row = rows[rows.length - 1];
+  row.querySelector('[data-field="concept"]').value = vendor || "Gasto importado";
+  row.querySelector('[data-field="amount"]').value = round2(amount);
+}
+
+function round2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function renderImportResults(results) {
+  lastImportResults = results;
+  const container = el("f1065-import-results");
+  if (!results.length) {
+    container.innerHTML = "";
+    return;
+  }
+
+  const confidenceBadge = (level) => {
+    if (!level) return "";
+    const style =
+      level === "alta"
+        ? "text-green-700 bg-green-50 border-green-200"
+        : level === "media"
+        ? "text-amber-700 bg-amber-50 border-amber-200"
+        : "text-red-700 bg-red-50 border-red-200";
+    return `<span class="text-[11px] px-2 py-0.5 rounded-full border whitespace-nowrap ${style}">confianza: ${escapeHtml(level)}</span>`;
+  };
+
+  const existingSources = existingIncomeSourceLabels();
+
+  const rowsHtml = results
+    .map((r, idx) => {
+      if (r.kind === "income") {
+        const matchesExisting = existingSources.some((s) => s.toLowerCase() === (r.source || "").toLowerCase());
+        const optionsHtml = existingSources
+          .map((s) => `<option value="${escapeHtml(s)}" ${s.toLowerCase() === (r.source || "").toLowerCase() ? "selected" : ""}>${escapeHtml(s)}</option>`)
+          .join("");
+        const newOption = `<option value="__new__:${escapeHtml(r.source || "Otros")}" ${matchesExisting ? "" : "selected"}>${escapeHtml(r.source || "Otros")} (nueva fuente)</option>`;
+        return `
+        <div class="rounded-xl border border-slate-200 p-4 mb-3" data-import-row="${idx}" data-kind="income">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <p class="text-sm font-semibold text-navy">${escapeHtml(r.filename)}</p>
+              <p class="text-xs text-slate-500">${escapeHtml(r.note || "")}</p>
+            </div>
+            ${confidenceBadge(r.confidence)}
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+            <div class="col-span-2 sm:col-span-2">
+              <label class="block text-xs font-medium text-navy mb-1">Asignar a fuente</label>
+              <select data-field="targetSource" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm outline-none focus:border-gold">${optionsHtml}${newOption}</select>
+            </div>
+            <div><label class="block text-xs font-medium text-navy mb-1">Ventas brutas</label><input type="number" step="0.01" data-field="grossSales" value="${r.grossSales ?? 0}" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm outline-none focus:border-gold"></div>
+            <div><label class="block text-xs font-medium text-navy mb-1">Comisión</label><input type="number" step="0.01" data-field="commission" value="${r.commission ?? 0}" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm outline-none focus:border-gold"></div>
+            <div><label class="block text-xs font-medium text-navy mb-1">Reembolsos</label><input type="number" step="0.01" data-field="refunds" value="${r.refunds ?? 0}" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm outline-none focus:border-gold"></div>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-600 mt-3"><input type="checkbox" data-field="include" checked class="rounded border-slate-300"> Incluir al aplicar (se SUMA a lo que ya haya en esa fuente)</label>
+        </div>`;
+      }
+
+      if (r.kind === "expense") {
+        const catOptions = Object.entries(EXPENSE_CATEGORY_LABELS)
+          .map(([key, label]) => `<option value="${key}" ${key === r.category ? "selected" : ""}>${escapeHtml(label)}</option>`)
+          .join("");
+        return `
+        <div class="rounded-xl border border-slate-200 p-4 mb-3" data-import-row="${idx}" data-kind="expense">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <p class="text-sm font-semibold text-navy">${escapeHtml(r.filename)}</p>
+              <p class="text-xs text-slate-500">${escapeHtml(r.note || "")}</p>
+            </div>
+            ${confidenceBadge(r.confidence)}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-navy mb-1">Proveedor / concepto</label>
+              <input type="text" data-field="vendor" value="${escapeHtml(r.vendor || "")}" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm outline-none focus:border-gold">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-navy mb-1">Categoría</label>
+              <select data-field="category" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm outline-none focus:border-gold">${catOptions}</select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-navy mb-1">Monto (USD)</label>
+              <input type="number" step="0.01" data-field="amount" value="${r.amount ?? 0}" class="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm outline-none focus:border-gold">
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-600 mt-3"><input type="checkbox" data-field="include" checked class="rounded border-slate-300"> Incluir al aplicar (se SUMA a lo que ya haya en esa categoría)</label>
+        </div>`;
+      }
+
+      return `
+      <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 mb-3 text-xs text-amber-800" data-import-row="${idx}" data-kind="${escapeHtml(r.kind)}">
+        <strong>${escapeHtml(r.filename)}:</strong> ${escapeHtml(r.note || "No se pudo procesar.")}
+      </div>`;
+    })
+    .join("");
+
+  container.innerHTML =
+    rowsHtml +
+    `<button type="button" id="f1065-import-apply" class="rounded-full bg-gold px-5 py-2.5 text-sm font-semibold text-navy hover:bg-gold-light transition-colors">Aplicar al formulario</button>`;
+
+  el("f1065-import-apply").addEventListener("click", handleImportApply);
+}
+
+function handleImportApply() {
+  document.querySelectorAll("[data-import-row]").forEach((rowEl) => {
+    const idx = Number(rowEl.getAttribute("data-import-row"));
+    const kind = rowEl.getAttribute("data-kind");
+    const field = (name) => rowEl.querySelector(`[data-field="${name}"]`);
+    const includeBox = field("include");
+    if (!includeBox || !includeBox.checked) return;
+
+    if (kind === "income") {
+      const selected = field("targetSource").value;
+      const label = selected.startsWith("__new__:") ? selected.slice("__new__:".length) : selected;
+      applyIncomeToForm({
+        label: label || lastImportResults[idx].source || "Otros",
+        grossSales: parseFloat(field("grossSales").value) || 0,
+        commission: parseFloat(field("commission").value) || 0,
+        refunds: parseFloat(field("refunds").value) || 0,
+      });
+    } else if (kind === "expense") {
+      applyExpenseToForm({
+        category: field("category").value,
+        vendor: field("vendor").value,
+        amount: parseFloat(field("amount").value) || 0,
+      });
+    }
+  });
+  el("f1065-import-results").innerHTML =
+    '<p class="text-sm text-green-700 font-medium">✓ Valores aplicados a las secciones 3 y 4 de arriba — revísalas y dale a "Calcular".</p>';
+  lastImportResults = [];
+  el("f1065-import-input").value = "";
+}
+
+async function handleImportProcessClick() {
+  const input = el("f1065-import-input");
+  if (!input.files.length) return;
+  el("f1065-import-results").innerHTML = '<p class="text-xs text-slate-500">Procesando archivos…</p>';
+  try {
+    const results = await processImportFiles(input.files);
+    renderImportResults(results);
+  } catch (err) {
+    el("f1065-import-results").innerHTML = `<p class="text-xs text-red-600">Error procesando archivos: ${escapeHtml(err.message)}</p>`;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -606,4 +807,5 @@ document.addEventListener("DOMContentLoaded", () => {
   el("f1065-discover-button").addEventListener("click", handleDiscoverClick);
   el("f1065-fill-button").addEventListener("click", handleFillClick);
   el("f1065-auto-download-button").addEventListener("click", handleAutoDownloadClick);
+  el("f1065-import-process").addEventListener("click", handleImportProcessClick);
 });

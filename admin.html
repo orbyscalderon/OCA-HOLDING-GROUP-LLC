@@ -30,6 +30,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js" integrity="sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI" crossorigin="anonymous"></script>
+<!-- pdf.js: solo para extraer texto de facturas PDF subidas (ver f1065-import.js) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
 
 <style>
   /* ---------- Navegación ---------- */
@@ -436,6 +438,17 @@
             <p class="text-xs text-slate-500 mb-4">% de ganancias, pérdidas y capital deben sumar 100 cada columna.</p>
             <div id="f1065-partners-list" class="space-y-4"></div>
             <p id="f1065-partners-pct-warning" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mt-3"></p>
+          </div>
+
+          <!-- ---- Importar documentos (opcional) ---- -->
+          <div class="rounded-2xl border border-slate-200 bg-white p-6 mb-6">
+            <h2 class="font-serif text-lg font-semibold text-navy mb-1">Importar documentos (opcional)</h2>
+            <p class="text-xs text-slate-500 mb-4">Sube reportes de PayPal/Stripe/Google Play (.csv) o facturas de proveedores (.pdf — ej. Supabase, Railway, Google Ads). Todo se procesa en tu navegador, nada se sube a ningún servidor. La clasificación es automática pero <strong>siempre se muestra para que la revises y edites</strong> antes de aplicarla a las secciones 3 y 4 de abajo.</p>
+            <div class="flex flex-wrap items-center gap-3 mb-4">
+              <input type="file" id="f1065-import-input" accept=".csv,.pdf,text/csv,application/pdf" multiple class="text-xs">
+              <button type="button" id="f1065-import-process" class="rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy-light transition-colors">Procesar archivos</button>
+            </div>
+            <div id="f1065-import-results"></div>
           </div>
 
           <!-- ---- 3. Ingresos ---- -->
